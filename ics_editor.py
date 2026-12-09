@@ -335,29 +335,27 @@ if "last_uploaded_file_id" not in st.session_state:
     st.session_state.last_uploaded_file_id = None
 
 
-# --- Header & Top 3-Column Action Row ---
+# --- Header & Single-Column Action Stack (3 Rows, 1 Column) ---
 
 st.title("📅 ICS Calendar Editor")
 
 ics_string = generate_ics_content(st.session_state.events)
 
-act_col1, act_col2, act_col3 = st.columns(3)
-with act_col1:
-    if st.button("📥 Upload", use_container_width=True):
-        st.session_state.show_upload_box = not st.session_state.show_upload_box
-with act_col2:
-    if st.button("➕ Create New", use_container_width=True, type="primary"):
-        st.session_state.show_create_form = True
-        st.session_state.editing_uid = None
-        st.session_state.show_upload_box = False
-with act_col3:
-    st.download_button(
-        label="📤 Download",
-        data=ics_string,
-        file_name="calendar_updated.ics",
-        mime="text/calendar",
-        use_container_width=True,
-    )
+if st.button("📥 Upload", use_container_width=True):
+    st.session_state.show_upload_box = not st.session_state.show_upload_box
+
+if st.button("➕ Create New", use_container_width=True, type="primary"):
+    st.session_state.show_create_form = True
+    st.session_state.editing_uid = None
+    st.session_state.show_upload_box = False
+
+st.download_button(
+    label="📤 Download",
+    data=ics_string,
+    file_name="calendar_updated.ics",
+    mime="text/calendar",
+    use_container_width=True,
+)
 
 if st.session_state.show_upload_box:
     uploaded_file = st.file_uploader(
@@ -385,7 +383,7 @@ if st.session_state.show_upload_box:
                 st.error(f"Error reading file: {e}")
 
 
-# --- Compact Metrics Row ---
+# --- Collapsible Summary Counts ---
 
 total_ev = len(st.session_state.events)
 annual_ev = sum(
@@ -401,11 +399,13 @@ onetime_ev = sum(
     1 for e in st.session_state.events if e.get("RECURRENCE") == "One-time Event"
 )
 
-m1, m2, m3, m4 = st.columns(4)
-m1.metric("Total", total_ev)
-m2.metric("Annual", annual_ev)
-m3.metric("Recurring", recurring_ev)
-m4.metric("Once", onetime_ev)
+with st.expander("📊 Summary & Counts", expanded=False):
+    m1, m2 = st.columns(2)
+    m1.metric("Total", total_ev)
+    m2.metric("Annual", annual_ev)
+    m3, m4 = st.columns(2)
+    m3.metric("Recurring", recurring_ev)
+    m4.metric("Once", onetime_ev)
 
 
 # --- Search & Filter ---

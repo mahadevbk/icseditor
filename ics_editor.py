@@ -20,17 +20,23 @@ st.markdown(
         background-color: #081226;
         color: #F1F5F9;
     }
+    [data-testid="stSidebar"], [data-testid="collapsedControl"] {
+        display: none;
+    }
     .block-container {
-        padding-top: 1.5rem;
+        padding-top: 1.2rem;
         padding-bottom: 3rem;
         padding-left: 1rem;
         padding-right: 1rem;
         max-width: 780px;
     }
     div[data-testid="stMetricValue"] {
-        font-size: 20px;
+        font-size: 18px;
         font-weight: 600;
         color: #F8FAFC;
+    }
+    div[data-testid="stDownloadButton"] > button {
+        width: 100%;
     }
     .card {
         padding: 14px;
@@ -98,7 +104,7 @@ st.markdown(
     }
     @media (max-width: 640px) {
         .block-container {
-            padding-top: 1rem;
+            padding-top: 0.9rem;
             padding-left: 0.75rem;
             padding-right: 0.75rem;
         }
@@ -322,26 +328,43 @@ if "editing_uid" not in st.session_state:
 if "show_create_form" not in st.session_state:
     st.session_state.show_create_form = False
 
+if "show_upload_box" not in st.session_state:
+    st.session_state.show_upload_box = False
+
 if "last_uploaded_file_id" not in st.session_state:
     st.session_state.last_uploaded_file_id = None
 
 
-# --- Header ---
+# --- Header & Top 3-Column Action Row ---
 
 st.title("📅 ICS Calendar Editor")
-st.caption("Tap the top-left `>` menu to upload or download `.ics` files.")
 
+ics_string = generate_ics_content(st.session_state.events)
 
-# --- Sidebar: Import, Metrics & Export ---
-
-with st.sidebar:
-    st.markdown("### 📥 Import Calendar")
-    uploaded_file = st.file_uploader(
-        "Upload any .ics file",
-        type=["ics"],
-        help="Upload an existing .ics file to inspect and edit its items",
+act_col1, act_col2, act_col3 = st.columns(3)
+with act_col1:
+    if st.button("📥 Upload", use_container_width=True):
+        st.session_state.show_upload_box = not st.session_state.show_upload_box
+with act_col2:
+    if st.button("➕ Create New", use_container_width=True, type="primary"):
+        st.session_state.show_create_form = True
+        st.session_state.editing_uid = None
+        st.session_state.show_upload_box = False
+with act_col3:
+    st.download_button(
+        label="📤 Download",
+        data=ics_string,
+        file_name="calendar_updated.ics",
+        mime="text/calendar",
+        use_container_width=True,
     )
 
+if st.session_state.show_upload_box:
+    uploaded_file = st.file_uploader(
+        "Upload an .ics file",
+        type=["ics"],
+        help="Select an .ics file to load events into the editor",
+    )
     if uploaded_file is not None:
         file_id = f"{uploaded_file.name}_{uploaded_file.size}"
         if file_id != st.session_state.last_uploaded_file_id:
@@ -353,55 +376,39 @@ with st.sidebar:
                     st.session_state.last_uploaded_file_id = file_id
                     st.session_state.editing_uid = None
                     st.session_state.show_create_form = False
+                    st.session_state.show_upload_box = False
                     st.success(f"Loaded {len(parsed_events)} events!")
+                    st.rerun()
                 else:
                     st.warning("No valid events found in file.")
             except Exception as e:
                 st.error(f"Error reading file: {e}")
 
-    st.markdown("---")
-    st.markdown("### 📊 Overview")
 
-    total_ev = len(st.session_state.events)
-    annual_ev = sum(
-        1 for e in st.session_state.events if e.get("RECURRENCE") == "Annual Reminder"
-    )
-    recurring_ev = sum(
-        1
-        for e in st.session_state.events
-        if e.get("RECURRENCE")
-        in ["Monthly Reminder", "Weekly Routine", "Daily Routine", "Recurring Event"]
-    )
-    onetime_ev = sum(
-        1 for e in st.session_state.events if e.get("RECURRENCE") == "One-time Event"
-    )
+# --- Compact Metrics Row ---
 
-    m1, m2 = st.columns(2)
-    with m1:
-        st.metric("Total", total_ev)
-        st.metric("Annual", annual_ev)
-    with m2:
-        st.metric("Recurring", recurring_ev)
-        st.metric("One-time", onetime_ev)
+total_ev = len(st.session_state.events)
+annual_ev = sum(
+    1 for e in st.session_state.events if e.get("RECURRENCE") == "Annual Reminder"
+)
+recurring_ev = sum(
+    1
+    for e in st.session_state.events
+    if e.get("RECURRENCE")
+    in ["Monthly Reminder", "Weekly Routine", "Daily Routine", "Recurring Event"]
+)
+onetime_ev = sum(
+    1 for e in st.session_state.events if e.get("RECURRENCE") == "One-time Event"
+)
 
-    st.markdown("---")
-    st.markdown("### 📤 Download Calendar")
-
-    ics_string = generate_ics_content(st.session_state.events)
-    st.download_button(
-        label="📥 Download .ics File",
-        data=ics_string,
-        file_name="calendar_updated.ics",
-        mime="text/calendar",
-        use_container_width=True,
-    )
+m1, m2, m3, m4 = st.columns(4)
+m1.metric("Total", total_ev)
+m2.metric("Annual", annual_ev)
+m3.metric("Recurring", recurring_ev)
+m4.metric("Once", onetime_ev)
 
 
-# --- Mobile-Friendly Controls ---
-
-if st.button("➕ Create New Entry", use_container_width=True, type="primary"):
-    st.session_state.show_create_form = True
-    st.session_state.editing_uid = None
+# --- Search & Filter ---
 
 search_query = (
     st.text_input(

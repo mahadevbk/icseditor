@@ -341,22 +341,30 @@ st.title("📅 ICS Calendar Editor")
 
 ics_string = generate_ics_content(st.session_state.events)
 
-if st.button("📥 Upload", use_container_width=True):
+act_col1, act_col2, act_col3 = st.columns(3)
+with act_col1:
+  if st.button("Upload", use_container_width=True, key="top_upload_btn"):
     st.session_state.show_upload_box = not st.session_state.show_upload_box
-
-if st.button("➕ Create New", use_container_width=True, type="primary"):
+with act_col2:
+  if st.button(
+      "Create",
+      use_container_width=True,
+      type="primary",
+      key="top_create_btn",
+  ):
     st.session_state.show_create_form = True
     st.session_state.editing_uid = None
     st.session_state.show_upload_box = False
-
-st.download_button(
-    label="📤 Download",
-    data=ics_string,
-    file_name="calendar_updated.ics",
-    mime="text/calendar",
-    use_container_width=True,
-)
-
+with act_col3:
+  st.download_button(
+      label="Download",
+      data=ics_string,
+      file_name="calendar_updated.ics",
+      mime="text/calendar",
+      use_container_width=True,
+      key="top_download_btn",
+  )
+    
 if st.session_state.show_upload_box:
     uploaded_file = st.file_uploader(
         "Upload an .ics file",

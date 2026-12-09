@@ -1,4 +1,5 @@
 import datetime
+import uuid
 import streamlit as st
 
 # Native iCalendar (.ics) parser and generator for Streamlit Cloud compatibility,
@@ -59,6 +60,15 @@ st.markdown(
 )
 
 
+def make_unique_uid(raw_uid, seen_uids):
+    """Return a unique UID string across the current event list."""
+    candidate = (raw_uid or "").strip()
+    if not candidate or candidate in seen_uids:
+        candidate = f"evt_{uuid.uuid4().hex[:12]}"
+    seen_uids.add(candidate)
+    return candidate
+
+
 # --- Helper Functions for ICS Parsing & Formatting ---
 
 def parse_ics_date(date_str):
@@ -107,8 +117,9 @@ def detect_recurrence_type(rrule_str, summary=""):
 
 
 def parse_ics_content(content_str):
-    """Parse raw ICS content into a list of event dictionaries."""
+    """Parse raw ICS content into a list of event dictionaries with unique UIDs."""
     events = []
+    seen_uids = set()
     current_event = None
 
     # Unfold folded lines per RFC 5545
@@ -127,7 +138,7 @@ def parse_ics_content(content_str):
 
         if line.startswith("BEGIN:VEVENT"):
             current_event = {
-                "UID": f"evt_{datetime.datetime.now().timestamp()}_{len(events)}",
+                "UID": "",
                 "SUMMARY": "Untitled Event",
                 "DESCRIPTION": "",
                 "DTSTART_DATE": datetime.date.today(),
@@ -136,6 +147,7 @@ def parse_ics_content(content_str):
                 "LOCATION": "",
             }
         elif line.startswith("END:VEVENT") and current_event:
+            current_event["UID"] = make_unique_uid(current_event["UID"], seen_uids)
             current_event["RECURRENCE"] = detect_recurrence_type(
                 current_event["RRULE"], current_event["SUMMARY"]
             )
@@ -176,7 +188,7 @@ def generate_ics_content(events):
     ]
     for ev in events:
         lines.append("BEGIN:VEVENT")
-        lines.append(f"UID:{ev.get('UID', f'evt_{datetime.datetime.now().timestamp()}')}")
+        lines.append(f"UID:{ev.get('UID') or f'evt_{uuid.uuid4().hex[:12]}'}")
 
         dt_start_str = format_ics_date(ev["DTSTART_DATE"], ev.get("DTSTART_TIME"))
         if ev.get("DTSTART_TIME") is None:
@@ -464,7 +476,7 @@ if st.session_state.show_create_form or st.session_state.editing_uid:
                     "UID": (
                         target_event["UID"]
                         if is_edit
-                        else f"evt_{int(datetime.datetime.now().timestamp())}"
+                        else f"evt_{uuid.uuid4().hex[:12]}"
                     ),
                     "SUMMARY": summary.strip(),
                     "DESCRIPTION": description,
@@ -527,7 +539,7 @@ if not filtered_events:
 else:
     st.markdown(f"**Showing {len(filtered_events)} items:**")
 
-    for ev in filtered_events:
+    for idx, ev in enumerate(filtered_events):
         uid = ev["UID"]
         date_str = ev["DTSTART_DATE"].strftime("%B %d, %Y")
         time_str = (
@@ -573,12 +585,12 @@ else:
 
             btn_col1, btn_col2, btn_col_space = st.columns([1, 1, 8])
             with btn_col1:
-                if st.button("✏️ Edit", key=f"edit_{uid}"):
+                if st.button("✏️ Edit", key=f"edit_{idx}_{uid}"):
                     st.session_state.editing_uid = uid
                     st.session_state.show_create_form = True
                     st.rerun()
             with btn_col2:
-                if st.button("🗑️ Delete", key=f"del_{uid}", type="secondary"):
+                if st.button("🗑️ Delete", key=f"del_{idx}_{uid}", type="secondary"):
                     st.session_state.events = [
                         e for e in st.session_state.events if e["UID"] != uid
                     ]
@@ -587,4 +599,3 @@ else:
                         st.session_state.show_create_form = False
                     st.rerun()
             st.markdown("<div style='margin-bottom: 15px;'></div>", unsafe_allow_html=True)
-            

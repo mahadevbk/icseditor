@@ -16,39 +16,42 @@ st.set_page_config(
 st.markdown(
     """
     <style>
-    .stApp {
-        background-color: #fafafa;
+    [data-testid="stAppViewContainer"], .stApp {
+        background-color: #081226;
+        color: #F1F5F9;
     }
     div[data-testid="stMetricValue"] {
         font-size: 24px;
         font-weight: 600;
+        color: #F8FAFC;
     }
     .card {
         padding: 15px;
         border-radius: 8px;
-        background-color: white;
-        border: 1px solid #e6e8f0;
+        background-color: #102142;
+        border: 1px solid #243B6B;
         margin-bottom: 10px;
+        color: #F1F5F9;
     }
     .badge-annual {
-        background-color: #EBF8FF;
-        color: #2B6CB0;
+        background-color: #0C4A6E;
+        color: #7DD3FC;
         padding: 3px 8px;
         border-radius: 4px;
         font-size: 12px;
         font-weight: 600;
     }
     .badge-recurring {
-        background-color: #EBF4FF;
-        color: #4C51BF;
+        background-color: #1E3A8A;
+        color: #93C5FD;
         padding: 3px 8px;
         border-radius: 4px;
         font-size: 12px;
         font-weight: 600;
     }
     .badge-once {
-        background-color: #F7FAFC;
-        color: #4A5568;
+        background-color: #1E293B;
+        color: #CBD5E1;
         padding: 3px 8px;
         border-radius: 4px;
         font-size: 12px;

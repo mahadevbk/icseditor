@@ -30,6 +30,11 @@ st.markdown(
         padding-right: 1rem;
         max-width: 780px;
     }
+    .block-container h1 {
+        font-size: 1.375rem !important;
+        line-height: 1.25 !important;
+        margin-bottom: 0.75rem !important;
+    }
     div[data-testid="stMetricValue"] {
         font-size: 18px;
         font-weight: 600;
@@ -135,6 +140,9 @@ st.markdown(
             padding-top: 0.9rem;
             padding-left: 0.75rem;
             padding-right: 0.75rem;
+        }
+        .block-container h1 {
+            font-size: 1.15rem !important;
         }
         [data-testid="stHorizontalBlock"]:has([data-testid="stDownloadButton"]) {
             display: flex !important;
@@ -332,38 +340,7 @@ def generate_ics_content(events):
 # --- Session State Initialization ---
 
 if "events" not in st.session_state:
-    st.session_state.events = [
-        {
-            "UID": "demo-1",
-            "SUMMARY": "Mom's Birthday 🎂",
-            "DESCRIPTION": "Annual reminder - Buy flowers and call mom!",
-            "DTSTART_DATE": datetime.date(2026, 5, 14),
-            "DTSTART_TIME": None,
-            "RRULE": "FREQ=YEARLY",
-            "RECURRENCE": "Annual Reminder",
-            "LOCATION": "Family Home",
-        },
-        {
-            "UID": "demo-2",
-            "SUMMARY": "Monthly Team Sync 👥",
-            "DESCRIPTION": "Review department KPIs and roadmap.",
-            "DTSTART_DATE": datetime.date(2026, 1, 5),
-            "DTSTART_TIME": datetime.time(10, 0),
-            "RRULE": "FREQ=MONTHLY",
-            "RECURRENCE": "Monthly Reminder",
-            "LOCATION": "Conference Room B / Zoom",
-        },
-        {
-            "UID": "demo-3",
-            "SUMMARY": "Dentist Appointment 🦷",
-            "DESCRIPTION": "Routine cleaning and check-up",
-            "DTSTART_DATE": datetime.date(2026, 12, 18),
-            "DTSTART_TIME": datetime.time(14, 30),
-            "RRULE": "",
-            "RECURRENCE": "One-time Event",
-            "LOCATION": "Dental Care Suite 402",
-        },
-    ]
+    st.session_state.events = []
 
 if "editing_uid" not in st.session_state:
     st.session_state.editing_uid = None
@@ -634,7 +611,7 @@ filtered_events.sort(
 )
 
 if not filtered_events:
-    st.info("No matching events found.")
+    st.info("No events yet. Tap Upload to import an .ics file or Create to add one.")
 else:
     st.caption(f"Showing {len(filtered_events)} item(s)")
 

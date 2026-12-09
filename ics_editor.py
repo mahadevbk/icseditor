@@ -25,7 +25,7 @@ st.markdown(
     }
     .block-container {
         padding-top: 1.2rem;
-        padding-bottom: 3rem;
+        padding-bottom: 5rem;
         padding-left: 1rem;
         padding-right: 1rem;
         max-width: 780px;
@@ -35,8 +35,12 @@ st.markdown(
         font-weight: 600;
         color: #F8FAFC;
     }
-    div[data-testid="stDownloadButton"] > button {
+    div[data-testid="stDownloadButton"] > button,
+    div[data-testid="stButton"] > button {
         width: 100%;
+        white-space: nowrap;
+        padding-left: 0.4rem;
+        padding-right: 0.4rem;
     }
     .card {
         padding: 14px;
@@ -107,6 +111,21 @@ st.markdown(
             padding-top: 0.9rem;
             padding-left: 0.75rem;
             padding-right: 0.75rem;
+        }
+        [data-testid="stHorizontalBlock"]:has([data-testid="stDownloadButton"]) {
+            display: flex !important;
+            flex-direction: row !important;
+            flex-wrap: nowrap !important;
+            gap: 0.4rem !important;
+        }
+        [data-testid="stHorizontalBlock"]:has([data-testid="stDownloadButton"]) > div {
+            flex: 1 1 0 !important;
+            min-width: 0 !important;
+            width: auto !important;
+        }
+        [data-testid="stHorizontalBlock"]:has([data-testid="stDownloadButton"]) button {
+            font-size: 13px !important;
+            padding: 0.4rem 0.25rem !important;
         }
         .card {
             padding: 12px;
@@ -335,7 +354,7 @@ if "last_uploaded_file_id" not in st.session_state:
     st.session_state.last_uploaded_file_id = None
 
 
-# --- Header & Single-Column Action Stack (3 Rows, 1 Column) ---
+# --- Header & Top 3-Column Action Row (1 Row, 3 Columns) ---
 
 st.title("📅 ICS Calendar Editor")
 
@@ -343,28 +362,23 @@ ics_string = generate_ics_content(st.session_state.events)
 
 act_col1, act_col2, act_col3 = st.columns(3)
 with act_col1:
-  if st.button("Upload", use_container_width=True, key="top_upload_btn"):
-    st.session_state.show_upload_box = not st.session_state.show_upload_box
+    if st.button("Upload", use_container_width=True, key="top_upload_btn"):
+        st.session_state.show_upload_box = not st.session_state.show_upload_box
 with act_col2:
-  if st.button(
-      "Create",
-      use_container_width=True,
-      type="primary",
-      key="top_create_btn",
-  ):
-    st.session_state.show_create_form = True
-    st.session_state.editing_uid = None
-    st.session_state.show_upload_box = False
+    if st.button("Create", use_container_width=True, type="primary", key="top_create_btn"):
+        st.session_state.show_create_form = True
+        st.session_state.editing_uid = None
+        st.session_state.show_upload_box = False
 with act_col3:
-  st.download_button(
-      label="Download",
-      data=ics_string,
-      file_name="calendar_updated.ics",
-      mime="text/calendar",
-      use_container_width=True,
-      key="top_download_btn",
-  )
-    
+    st.download_button(
+        label="Download",
+        data=ics_string,
+        file_name="calendar_updated.ics",
+        mime="text/calendar",
+        use_container_width=True,
+        key="top_download_btn",
+    )
+
 if st.session_state.show_upload_box:
     uploaded_file = st.file_uploader(
         "Upload an .ics file",

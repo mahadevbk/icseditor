@@ -8,11 +8,11 @@ import streamlit as st
 st.set_page_config(
     page_title="ICS Calendar Editor",
     page_icon="📅",
-    layout="wide",
-    initial_sidebar_state="expanded",
+    layout="centered",
+    initial_sidebar_state="collapsed",
 )
 
-# Minimal styling for cards and recurrence badges
+# Mobile-first dark navy styling with high contrast and responsive spacing
 st.markdown(
     """
     <style>
@@ -20,42 +20,94 @@ st.markdown(
         background-color: #081226;
         color: #F1F5F9;
     }
+    .block-container {
+        padding-top: 1.5rem;
+        padding-bottom: 3rem;
+        padding-left: 1rem;
+        padding-right: 1rem;
+        max-width: 780px;
+    }
     div[data-testid="stMetricValue"] {
-        font-size: 24px;
+        font-size: 20px;
         font-weight: 600;
         color: #F8FAFC;
     }
     .card {
-        padding: 15px;
-        border-radius: 8px;
+        padding: 14px;
+        border-radius: 10px;
         background-color: #102142;
         border: 1px solid #243B6B;
-        margin-bottom: 10px;
+        margin-bottom: 8px;
         color: #F1F5F9;
+        overflow-wrap: anywhere;
+    }
+    .card-header {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 6px;
+        margin-bottom: 8px;
+    }
+    .card-title {
+        font-size: 16px;
+        font-weight: 600;
+        color: #F8FAFC;
+        line-height: 1.3;
+    }
+    .card-meta {
+        font-size: 13px;
+        color: #CBD5E1;
+        line-height: 1.45;
+        margin-bottom: 4px;
+    }
+    .card-desc {
+        font-size: 13px;
+        color: #94A3B8;
+        border-left: 2px solid #38BDF8;
+        padding-left: 8px;
+        margin-top: 8px;
+        line-height: 1.4;
     }
     .badge-annual {
         background-color: #0C4A6E;
         color: #7DD3FC;
         padding: 3px 8px;
-        border-radius: 4px;
-        font-size: 12px;
+        border-radius: 6px;
+        font-size: 11px;
         font-weight: 600;
+        white-space: nowrap;
     }
     .badge-recurring {
         background-color: #1E3A8A;
         color: #93C5FD;
         padding: 3px 8px;
-        border-radius: 4px;
-        font-size: 12px;
+        border-radius: 6px;
+        font-size: 11px;
         font-weight: 600;
+        white-space: nowrap;
     }
     .badge-once {
         background-color: #1E293B;
         color: #CBD5E1;
         padding: 3px 8px;
-        border-radius: 4px;
-        font-size: 12px;
+        border-radius: 6px;
+        font-size: 11px;
         font-weight: 600;
+        white-space: nowrap;
+    }
+    @media (max-width: 640px) {
+        .block-container {
+            padding-top: 1rem;
+            padding-left: 0.75rem;
+            padding-right: 0.75rem;
+        }
+        .card {
+            padding: 12px;
+        }
+        .card-title {
+            font-size: 15px;
+        }
     }
     </style>
     """,
@@ -125,7 +177,6 @@ def parse_ics_content(content_str):
     seen_uids = set()
     current_event = None
 
-    # Unfold folded lines per RFC 5545
     lines = []
     for line in content_str.splitlines():
         if line.startswith(" ") or line.startswith("\t"):
@@ -277,8 +328,8 @@ if "last_uploaded_file_id" not in st.session_state:
 
 # --- Header ---
 
-st.title("📅 Intelligent ICS Calendar Editor")
-st.caption("Upload, view, search, edit, create, and download iCalendar (.ics) files easily.")
+st.title("📅 ICS Calendar Editor")
+st.caption("Tap the top-left `>` menu to upload or download `.ics` files.")
 
 
 # --- Sidebar: Import, Metrics & Export ---
@@ -302,9 +353,9 @@ with st.sidebar:
                     st.session_state.last_uploaded_file_id = file_id
                     st.session_state.editing_uid = None
                     st.session_state.show_create_form = False
-                    st.success(f"Successfully loaded {len(parsed_events)} events!")
+                    st.success(f"Loaded {len(parsed_events)} events!")
                 else:
-                    st.warning("No valid events found in file. Kept current workspace.")
+                    st.warning("No valid events found in file.")
             except Exception as e:
                 st.error(f"Error reading file: {e}")
 
@@ -325,11 +376,11 @@ with st.sidebar:
         1 for e in st.session_state.events if e.get("RECURRENCE") == "One-time Event"
     )
 
-    col1, col2 = st.columns(2)
-    with col1:
-        st.metric("Total Events", total_ev)
-        st.metric("Annual Reminders", annual_ev)
-    with col2:
+    m1, m2 = st.columns(2)
+    with m1:
+        st.metric("Total", total_ev)
+        st.metric("Annual", annual_ev)
+    with m2:
         st.metric("Recurring", recurring_ev)
         st.metric("One-time", onetime_ev)
 
@@ -346,37 +397,33 @@ with st.sidebar:
     )
 
 
-# --- Toolbar: Search, Filter & Create ---
+# --- Mobile-Friendly Controls ---
 
-col_search, col_filter, col_add = st.columns([4, 3, 2])
+if st.button("➕ Create New Entry", use_container_width=True, type="primary"):
+    st.session_state.show_create_form = True
+    st.session_state.editing_uid = None
 
-with col_search:
-    search_query = (
-        st.text_input(
-            "🔍 Search events by description, title, or location",
-            "",
-            placeholder="Type to search...",
-        )
-        .strip()
-        .lower()
+search_query = (
+    st.text_input(
+        "🔍 Search",
+        "",
+        placeholder="Search title, notes, or location...",
+        label_visibility="collapsed",
     )
+    .strip()
+    .lower()
+)
 
-with col_filter:
-    filter_type = st.selectbox(
-        "🏷️ Filter by category",
-        [
-            "All Types",
-            "Annual Reminders",
-            "Other Recurring (Monthly/Weekly/Daily)",
-            "One-time Events",
-        ],
-    )
-
-with col_add:
-    st.write("")
-    if st.button("➕ Create New Entry", use_container_width=True, type="primary"):
-        st.session_state.show_create_form = True
-        st.session_state.editing_uid = None
+filter_type = st.selectbox(
+    "Filter by category",
+    [
+        "All Types",
+        "Annual Reminders",
+        "Other Recurring (Monthly/Weekly/Daily)",
+        "One-time Events",
+    ],
+    label_visibility="collapsed",
+)
 
 st.markdown("---")
 
@@ -395,11 +442,11 @@ if st.session_state.show_create_form or st.session_state.editing_uid:
     )
 
     if is_edit and target_event is not None:
-        st.subheader(f"✏️ Edit Event: {target_event['SUMMARY']}")
+        st.subheader(f"✏️ Edit: {target_event['SUMMARY']}")
     else:
         is_edit = False
         target_event = None
-        st.subheader("➕ Create New Event")
+        st.subheader("➕ New Event")
 
     def_summary = target_event["SUMMARY"] if is_edit else ""
     def_desc = target_event["DESCRIPTION"] if is_edit else ""
@@ -425,34 +472,30 @@ if st.session_state.show_create_form or st.session_state.editing_uid:
     def_rec_idx = rec_options.index(rec_val)
 
     with st.form("event_form", clear_on_submit=False):
-        c1, c2 = st.columns(2)
-        with c1:
-            summary = st.text_input(
-                "Event / Reminder Title *",
-                value=def_summary,
-                placeholder="e.g. Grandma's Birthday, Car Insurance Due",
-            )
-            date_val = st.date_input("Date *", value=def_date)
+        summary = st.text_input(
+            "Title *",
+            value=def_summary,
+            placeholder="e.g. Grandma's Birthday, Car Insurance Due",
+        )
+        date_val = st.date_input("Date *", value=def_date)
+        has_time = st.checkbox("Include specific time", value=def_has_time)
+        time_val = st.time_input("Time", value=def_time) if has_time else None
 
-            has_time = st.checkbox("Include specific time", value=def_has_time)
-            time_val = st.time_input("Time", value=def_time) if has_time else None
+        rec_type = st.selectbox("Frequency", rec_options, index=def_rec_idx)
+        location = st.text_input(
+            "Location / Link",
+            value=def_loc,
+            placeholder="e.g. Zoom, Home, Clinic",
+        )
+        description = st.text_area(
+            "Notes / Description",
+            value=def_desc,
+            placeholder="Add details or notes...",
+        )
 
-        with c2:
-            rec_type = st.selectbox("Frequency / Recurrence", rec_options, index=def_rec_idx)
-            location = st.text_input(
-                "Location / Link",
-                value=def_loc,
-                placeholder="e.g. Zoom, 123 Main St, Living Room",
-            )
-            description = st.text_area(
-                "Notes / Description",
-                value=def_desc,
-                placeholder="Add details, instructions, or notes...",
-            )
-
-        submit_col, cancel_col = st.columns([1, 1])
+        submit_col, cancel_col = st.columns(2)
         with submit_col:
-            submit_label = "Update Event" if is_edit else "Add Event"
+            submit_label = "Update" if is_edit else "Save"
             submitted = st.form_submit_button(
                 submit_label, type="primary", use_container_width=True
             )
@@ -494,10 +537,10 @@ if st.session_state.show_create_form or st.session_state.editing_uid:
                     for idx, ev in enumerate(st.session_state.events):
                         if ev["UID"] == target_event["UID"]:
                             st.session_state.events[idx] = new_event
-                    st.success("Event updated successfully!")
+                    st.success("Updated!")
                 else:
                     st.session_state.events.append(new_event)
-                    st.success("Event added successfully!")
+                    st.success("Added!")
 
                 st.session_state.show_create_form = False
                 st.session_state.editing_uid = None
@@ -538,67 +581,71 @@ filtered_events.sort(
 )
 
 if not filtered_events:
-    st.info("No matching events found. Create one above or upload an .ics file.")
+    st.info("No matching events found.")
 else:
-    st.markdown(f"**Showing {len(filtered_events)} items:**")
+    st.caption(f"Showing {len(filtered_events)} item(s)")
 
     for idx, ev in enumerate(filtered_events):
         uid = ev["UID"]
-        date_str = ev["DTSTART_DATE"].strftime("%B %d, %Y")
+        date_str = ev["DTSTART_DATE"].strftime("%b %d, %Y")
         time_str = (
-            f" at {ev['DTSTART_TIME'].strftime('%I:%M %p')}"
+            f" · {ev['DTSTART_TIME'].strftime('%I:%M %p')}"
             if ev.get("DTSTART_TIME")
             else ""
         )
-        weekday_str = ev["DTSTART_DATE"].strftime("%A")
+        weekday_str = ev["DTSTART_DATE"].strftime("%a")
 
         rec_label = ev.get("RECURRENCE", "One-time Event")
         if rec_label == "Annual Reminder":
-            badge_html = '<span class="badge-annual">🔁 Annual Reminder</span>'
+            badge_html = '<span class="badge-annual">🔁 Annual</span>'
         elif rec_label == "One-time Event":
-            badge_html = '<span class="badge-once">📅 One-time Event</span>'
+            badge_html = '<span class="badge-once">📅 Once</span>'
         else:
-            badge_html = f'<span class="badge-recurring">🔁 {rec_label}</span>'
+            badge_html = f'<span class="badge-recurring">🔁 {rec_label.split()[0]}</span>'
 
         location_html = (
-            f' | 📍 <em>{ev["LOCATION"]}</em>' if ev.get("LOCATION") else ""
+            f'<div class="card-meta">📍 {ev["LOCATION"]}</div>' if ev.get("LOCATION") else ""
         )
         desc_html = (
-            f'<div style="font-size: 13px; color: #718096; border-left: 2px solid #CBD5E0; padding-left: 8px; margin-top: 6px;">{ev["DESCRIPTION"]}</div>'
+            f'<div class="card-desc">{ev["DESCRIPTION"]}</div>'
             if ev.get("DESCRIPTION")
             else ""
         )
 
-        with st.container():
-            st.markdown(
-                f"""
-                <div class="card">
-                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 6px;">
-                        <span style="font-size: 16px; font-weight: 600; color: #1A202C;">{ev['SUMMARY']}</span>
-                        {badge_html}
-                    </div>
-                    <div style="font-size: 13px; color: #4A5568; margin-bottom: 4px;">
-                        📅 <strong>{weekday_str}, {date_str}{time_str}</strong>{location_html}
-                    </div>
-                    {desc_html}
+        st.markdown(
+            f"""
+            <div class="card">
+                <div class="card-header">
+                    <span class="card-title">{ev['SUMMARY']}</span>
+                    {badge_html}
                 </div>
-                """,
-                unsafe_allow_html=True,
-            )
+                <div class="card-meta">📅 <strong>{weekday_str}, {date_str}{time_str}</strong></div>
+                {location_html}
+                {desc_html}
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
 
-            btn_col1, btn_col2, btn_col_space = st.columns([1, 1, 8])
-            with btn_col1:
-                if st.button("✏️ Edit", key=f"edit_{idx}_{uid}"):
-                    st.session_state.editing_uid = uid
-                    st.session_state.show_create_form = True
-                    st.rerun()
-            with btn_col2:
-                if st.button("🗑️ Delete", key=f"del_{idx}_{uid}", type="secondary"):
-                    st.session_state.events = [
-                        e for e in st.session_state.events if e["UID"] != uid
-                    ]
-                    if st.session_state.editing_uid == uid:
-                        st.session_state.editing_uid = None
-                        st.session_state.show_create_form = False
-                    st.rerun()
-            st.markdown("<div style='margin-bottom: 15px;'></div>", unsafe_allow_html=True)
+        btn_col1, btn_col2 = st.columns(2)
+        with btn_col1:
+            if st.button("✏️ Edit", key=f"edit_{idx}_{uid}", use_container_width=True):
+                st.session_state.editing_uid = uid
+                st.session_state.show_create_form = True
+                st.rerun()
+        with btn_col2:
+            if st.button(
+                "🗑️ Delete",
+                key=f"del_{idx}_{uid}",
+                type="secondary",
+                use_container_width=True,
+            ):
+                st.session_state.events = [
+                    e for e in st.session_state.events if e["UID"] != uid
+                ]
+                if st.session_state.editing_uid == uid:
+                    st.session_state.editing_uid = None
+                    st.session_state.show_create_form = False
+                st.rerun()
+
+        st.markdown("<div style='margin-bottom: 12px;'></div>", unsafe_allow_html=True)

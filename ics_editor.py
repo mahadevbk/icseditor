@@ -42,6 +42,30 @@ st.markdown(
         padding-left: 0.4rem;
         padding-right: 0.4rem;
     }
+    .st-key-top_upload_btn button {
+        background-color: #0F766E !important;
+        border: 1px solid #14B8A6 !important;
+        color: #FFFFFF !important;
+    }
+    .st-key-top_upload_btn button:hover {
+        background-color: #115E59 !important;
+    }
+    .st-key-top_create_btn button {
+        background-color: #0284C7 !important;
+        border: 1px solid #38BDF8 !important;
+        color: #FFFFFF !important;
+    }
+    .st-key-top_create_btn button:hover {
+        background-color: #0369A1 !important;
+    }
+    .st-key-top_download_btn button {
+        background-color: #4F46E5 !important;
+        border: 1px solid #818CF8 !important;
+        color: #FFFFFF !important;
+    }
+    .st-key-top_download_btn button:hover {
+        background-color: #4338CA !important;
+    }
     .card {
         padding: 14px;
         border-radius: 10px;

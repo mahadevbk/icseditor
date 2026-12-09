@@ -1,13 +1,8 @@
-import streamlit as st
 import datetime
-from io import BytesIO
-import re
+import streamlit as st
 
-# Use pure Python or minimal packages for streamlit cloud compatibility
-# We can parse and generate standard iCalendar (.ics) format directly or use icalendar.
-# To guarantee 100% reliability on Streamlit Cloud without complex dependency issues,
-# we implement an intelligent, robust, native iCalendar parser & generator, while offering
-# smart recurrence detection (Annual/Yearly, Monthly, Weekly, Daily, One-time, etc.).
+# Native iCalendar (.ics) parser and generator for Streamlit Cloud compatibility,
+# with smart recurrence detection (Annual, Monthly, Weekly, Daily, One-time).
 
 st.set_page_config(
     page_title="ICS Calendar Editor",
@@ -16,7 +11,7 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-# Custom Minimal Styling
+# Minimal styling for cards and recurrence badges
 st.markdown(
     """
     <style>
@@ -63,59 +58,60 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+
 # --- Helper Functions for ICS Parsing & Formatting ---
 
 def parse_ics_date(date_str):
-    """Parse ICS date string (e.g., 20261209T143000Z or 20261209) into datetime.date or datetime.datetime."""
-    date_str = date_str.strip().split(';')[0].split(':')[-1]
-    # Remove timezone suffix or 'Z'
-    clean_str = date_str.replace('Z', '')
-    if 'T' in clean_str:
+    """Parse an ICS date or datetime string into (date, time_or_none)."""
+    date_str = date_str.strip().split(";")[0].split(":")[-1]
+    clean_str = date_str.replace("Z", "")
+    if "T" in clean_str:
         try:
             dt = datetime.datetime.strptime(clean_str[:15], "%Y%m%dT%H%M%S")
             return dt.date(), dt.time()
-        except:
+        except ValueError:
             pass
     try:
         dt = datetime.datetime.strptime(clean_str[:8], "%Y%m%d")
         return dt.date(), None
-    except:
+    except ValueError:
         return datetime.date.today(), None
 
+
 def format_ics_date(d, t=None):
+    """Format a date and optional time into an ICS string."""
     if t is not None:
         return f"{d.strftime('%Y%m%d')}T{t.strftime('%H%M%S')}"
     return d.strftime("%Y%m%d")
 
+
 def detect_recurrence_type(rrule_str, summary=""):
-    """
-    Intelligently inspects RRULE and Summary text to determine the reminder/event cadence.
-    """
+    """Inspect RRULE and summary text to classify event recurrence."""
     if not rrule_str:
-        # Check text cues if no formal RRULE exists
         s_lower = summary.lower()
         if any(w in s_lower for w in ["birthday", "anniversary", "annual", "every year"]):
             return "Annual Reminder"
         return "One-time Event"
-    
+
     rrule_upper = rrule_str.upper()
     if "FREQ=YEARLY" in rrule_upper:
         return "Annual Reminder"
-    elif "FREQ=MONTHLY" in rrule_upper:
+    if "FREQ=MONTHLY" in rrule_upper:
         return "Monthly Reminder"
-    elif "FREQ=WEEKLY" in rrule_upper:
+    if "FREQ=WEEKLY" in rrule_upper:
         return "Weekly Routine"
-    elif "FREQ=DAILY" in rrule_upper:
+    if "FREQ=DAILY" in rrule_upper:
         return "Daily Routine"
-    
+
     return "Recurring Event"
 
+
 def parse_ics_content(content_str):
-    """Parses raw ICS content into structured event dictionaries."""
+    """Parse raw ICS content into a list of event dictionaries."""
     events = []
     current_event = None
-    
-    # Simple line-unfolding
+
+    # Unfold folded lines per RFC 5545
     lines = []
     for line in content_str.splitlines():
         if line.startswith(" ") or line.startswith("\t"):
@@ -123,12 +119,12 @@ def parse_ics_content(content_str):
                 lines[-1] += line[1:]
         else:
             lines.append(line)
-            
+
     for line in lines:
         line = line.strip()
         if not line:
             continue
-        
+
         if line.startswith("BEGIN:VEVENT"):
             current_event = {
                 "UID": f"evt_{datetime.datetime.now().timestamp()}_{len(events)}",
@@ -140,8 +136,9 @@ def parse_ics_content(content_str):
                 "LOCATION": "",
             }
         elif line.startswith("END:VEVENT") and current_event:
-            # Check recurrence category
-            current_event["RECURRENCE"] = detect_recurrence_type(current_event["RRULE"], current_event["SUMMARY"])
+            current_event["RECURRENCE"] = detect_recurrence_type(
+                current_event["RRULE"], current_event["SUMMARY"]
+            )
             events.append(current_event)
             current_event = None
         elif current_event:
@@ -150,7 +147,7 @@ def parse_ics_content(content_str):
                 key_raw, val = parts
                 key = key_raw.split(";")[0].upper()
                 val = val.replace("\\,", ",").replace("\\;", ";").replace("\\n", "\n")
-                
+
                 if key == "SUMMARY":
                     current_event["SUMMARY"] = val
                 elif key == "DESCRIPTION":
@@ -165,11 +162,12 @@ def parse_ics_content(content_str):
                     current_event["LOCATION"] = val
                 elif key == "UID":
                     current_event["UID"] = val
-                    
+
     return events
 
+
 def generate_ics_content(events):
-    """Generates standard RFC 5545 iCalendar content."""
+    """Generate RFC 5545 iCalendar content from event dictionaries."""
     lines = [
         "BEGIN:VCALENDAR",
         "VERSION:2.0",
@@ -179,31 +177,44 @@ def generate_ics_content(events):
     for ev in events:
         lines.append("BEGIN:VEVENT")
         lines.append(f"UID:{ev.get('UID', f'evt_{datetime.datetime.now().timestamp()}')}")
-        
+
         dt_start_str = format_ics_date(ev["DTSTART_DATE"], ev.get("DTSTART_TIME"))
         if ev.get("DTSTART_TIME") is None:
             lines.append(f"DTSTART;VALUE=DATE:{dt_start_str}")
         else:
             lines.append(f"DTSTART:{dt_start_str}")
-            
-        summary_escaped = ev["SUMMARY"].replace(",", "\\,").replace(";", "\\;").replace("\n", "\\n")
+
+        summary_escaped = (
+            ev["SUMMARY"].replace(",", "\\,").replace(";", "\\;").replace("\n", "\\n")
+        )
         lines.append(f"SUMMARY:{summary_escaped}")
-        
-        desc_escaped = ev.get("DESCRIPTION", "").replace(",", "\\,").replace(";", "\\;").replace("\n", "\\n")
+
+        desc_escaped = (
+            ev.get("DESCRIPTION", "")
+            .replace(",", "\\,")
+            .replace(";", "\\;")
+            .replace("\n", "\\n")
+        )
         lines.append(f"DESCRIPTION:{desc_escaped}")
-        
+
         if ev.get("LOCATION"):
-            loc_escaped = ev["LOCATION"].replace(",", "\\,").replace(";", "\\;").replace("\n", "\\n")
+            loc_escaped = (
+                ev["LOCATION"]
+                .replace(",", "\\,")
+                .replace(";", "\\;")
+                .replace("\n", "\\n")
+            )
             lines.append(f"LOCATION:{loc_escaped}")
-            
+
         if ev.get("RRULE"):
             lines.append(f"RRULE:{ev['RRULE']}")
-            
+
         lines.append("END:VEVENT")
     lines.append("END:VCALENDAR")
     return "\n".join(lines)
 
-# --- State Management ---
+
+# --- Session State Initialization ---
 
 if "events" not in st.session_state:
     st.session_state.events = [
@@ -215,7 +226,7 @@ if "events" not in st.session_state:
             "DTSTART_TIME": None,
             "RRULE": "FREQ=YEARLY",
             "RECURRENCE": "Annual Reminder",
-            "LOCATION": "Family Home"
+            "LOCATION": "Family Home",
         },
         {
             "UID": "demo-2",
@@ -225,7 +236,7 @@ if "events" not in st.session_state:
             "DTSTART_TIME": datetime.time(10, 0),
             "RRULE": "FREQ=MONTHLY",
             "RECURRENCE": "Monthly Reminder",
-            "LOCATION": "Conference Room B / Zoom"
+            "LOCATION": "Conference Room B / Zoom",
         },
         {
             "UID": "demo-3",
@@ -235,8 +246,8 @@ if "events" not in st.session_state:
             "DTSTART_TIME": datetime.time(14, 30),
             "RRULE": "",
             "RECURRENCE": "One-time Event",
-            "LOCATION": "Dental Care Suite 402"
-        }
+            "LOCATION": "Dental Care Suite 402",
+        },
     ]
 
 if "editing_uid" not in st.session_state:
@@ -245,41 +256,60 @@ if "editing_uid" not in st.session_state:
 if "show_create_form" not in st.session_state:
     st.session_state.show_create_form = False
 
-# --- UI Header ---
+if "last_uploaded_file_id" not in st.session_state:
+    st.session_state.last_uploaded_file_id = None
+
+
+# --- Header ---
 
 st.title("📅 Intelligent ICS Calendar Editor")
 st.caption("Upload, view, search, edit, create, and download iCalendar (.ics) files easily.")
 
-# --- Sidebar / Upload ---
+
+# --- Sidebar: Import, Metrics & Export ---
 
 with st.sidebar:
     st.markdown("### 📥 Import Calendar")
     uploaded_file = st.file_uploader(
         "Upload any .ics file",
         type=["ics"],
-        help="Upload an existing .ics file to inspect and edit its items"
+        help="Upload an existing .ics file to inspect and edit its items",
     )
-    
+
     if uploaded_file is not None:
-        try:
-            content = uploaded_file.read().decode("utf-8", errors="ignore")
-            parsed_events = parse_ics_content(content)
-            if parsed_events:
-                st.session_state.events = parsed_events
-                st.success(f"Successfully loaded {len(parsed_events)} events!")
-            else:
-                st.warning("No valid events found in file. Kept current workspace.")
-        except Exception as e:
-            st.error(f"Error reading file: {e}")
-            
+        file_id = f"{uploaded_file.name}_{uploaded_file.size}"
+        if file_id != st.session_state.last_uploaded_file_id:
+            try:
+                content = uploaded_file.getvalue().decode("utf-8", errors="ignore")
+                parsed_events = parse_ics_content(content)
+                if parsed_events:
+                    st.session_state.events = parsed_events
+                    st.session_state.last_uploaded_file_id = file_id
+                    st.session_state.editing_uid = None
+                    st.session_state.show_create_form = False
+                    st.success(f"Successfully loaded {len(parsed_events)} events!")
+                else:
+                    st.warning("No valid events found in file. Kept current workspace.")
+            except Exception as e:
+                st.error(f"Error reading file: {e}")
+
     st.markdown("---")
     st.markdown("### 📊 Overview")
-    
+
     total_ev = len(st.session_state.events)
-    annual_ev = sum(1 for e in st.session_state.events if e.get("RECURRENCE") == "Annual Reminder")
-    recurring_ev = sum(1 for e in st.session_state.events if e.get("RECURRENCE") in ["Monthly Reminder", "Weekly Routine", "Daily Routine", "Recurring Event"])
-    onetime_ev = sum(1 for e in st.session_state.events if e.get("RECURRENCE") == "One-time Event")
-    
+    annual_ev = sum(
+        1 for e in st.session_state.events if e.get("RECURRENCE") == "Annual Reminder"
+    )
+    recurring_ev = sum(
+        1
+        for e in st.session_state.events
+        if e.get("RECURRENCE")
+        in ["Monthly Reminder", "Weekly Routine", "Daily Routine", "Recurring Event"]
+    )
+    onetime_ev = sum(
+        1 for e in st.session_state.events if e.get("RECURRENCE") == "One-time Event"
+    )
+
     col1, col2 = st.columns(2)
     with col1:
         st.metric("Total Events", total_ev)
@@ -290,7 +320,7 @@ with st.sidebar:
 
     st.markdown("---")
     st.markdown("### 📤 Download Calendar")
-    
+
     ics_string = generate_ics_content(st.session_state.events)
     st.download_button(
         label="📥 Download .ics File",
@@ -300,50 +330,81 @@ with st.sidebar:
         use_container_width=True,
     )
 
-# --- Toolbar & Search ---
+
+# --- Toolbar: Search, Filter & Create ---
 
 col_search, col_filter, col_add = st.columns([4, 3, 2])
 
 with col_search:
-    search_query = st.text_input("🔍 Search events by description, title, or location", "", placeholder="Type to search...").strip().lower()
+    search_query = (
+        st.text_input(
+            "🔍 Search events by description, title, or location",
+            "",
+            placeholder="Type to search...",
+        )
+        .strip()
+        .lower()
+    )
 
 with col_filter:
     filter_type = st.selectbox(
         "🏷️ Filter by category",
-        ["All Types", "Annual Reminders", "Other Recurring (Monthly/Weekly/Daily)", "One-time Events"]
+        [
+            "All Types",
+            "Annual Reminders",
+            "Other Recurring (Monthly/Weekly/Daily)",
+            "One-time Events",
+        ],
     )
 
 with col_add:
-    st.write("") # spacing
+    st.write("")
     if st.button("➕ Create New Entry", use_container_width=True, type="primary"):
         st.session_state.show_create_form = True
         st.session_state.editing_uid = None
 
 st.markdown("---")
 
-# --- Create / Edit Form Dialog ---
+
+# --- Create / Edit Form ---
 
 if st.session_state.show_create_form or st.session_state.editing_uid:
     is_edit = st.session_state.editing_uid is not None
-    target_event = None
-    
-    if is_edit:
-        target_event = next((e for e in st.session_state.events if e["UID"] == st.session_state.editing_uid), None)
+    target_event = (
+        next(
+            (e for e in st.session_state.events if e["UID"] == st.session_state.editing_uid),
+            None,
+        )
+        if is_edit
+        else None
+    )
+
+    if is_edit and target_event is not None:
         st.subheader(f"✏️ Edit Event: {target_event['SUMMARY']}")
     else:
+        is_edit = False
+        target_event = None
         st.subheader("➕ Create New Event")
-        
-    # Default values
+
     def_summary = target_event["SUMMARY"] if is_edit else ""
     def_desc = target_event["DESCRIPTION"] if is_edit else ""
     def_date = target_event["DTSTART_DATE"] if is_edit else datetime.date.today()
     def_has_time = is_edit and target_event["DTSTART_TIME"] is not None
-    def_time = target_event["DTSTART_TIME"] if (is_edit and def_has_time) else datetime.time(9, 0)
+    def_time = (
+        target_event["DTSTART_TIME"]
+        if (is_edit and def_has_time)
+        else datetime.time(9, 0)
+    )
     def_loc = target_event["LOCATION"] if is_edit else ""
-    
-    # Recurrence pre-select
+
     rec_val = target_event["RECURRENCE"] if is_edit else "One-time Event"
-    rec_options = ["One-time Event", "Annual Reminder", "Monthly Reminder", "Weekly Routine", "Daily Routine"]
+    rec_options = [
+        "One-time Event",
+        "Annual Reminder",
+        "Monthly Reminder",
+        "Weekly Routine",
+        "Daily Routine",
+    ]
     if rec_val not in rec_options:
         rec_options.append(rec_val)
     def_rec_idx = rec_options.index(rec_val)
@@ -351,21 +412,35 @@ if st.session_state.show_create_form or st.session_state.editing_uid:
     with st.form("event_form", clear_on_submit=False):
         c1, c2 = st.columns(2)
         with c1:
-            summary = st.text_input("Event / Reminder Title *", value=def_summary, placeholder="e.g. Grandma's Birthday, Car Insurance Due")
+            summary = st.text_input(
+                "Event / Reminder Title *",
+                value=def_summary,
+                placeholder="e.g. Grandma's Birthday, Car Insurance Due",
+            )
             date_val = st.date_input("Date *", value=def_date)
-            
+
             has_time = st.checkbox("Include specific time", value=def_has_time)
             time_val = st.time_input("Time", value=def_time) if has_time else None
-            
+
         with c2:
             rec_type = st.selectbox("Frequency / Recurrence", rec_options, index=def_rec_idx)
-            location = st.text_input("Location / Link", value=def_loc, placeholder="e.g. Zoom, 123 Main St, Living Room")
-            description = st.text_area("Notes / Description", value=def_desc, placeholder="Add details, instructions, or notes...")
+            location = st.text_input(
+                "Location / Link",
+                value=def_loc,
+                placeholder="e.g. Zoom, 123 Main St, Living Room",
+            )
+            description = st.text_area(
+                "Notes / Description",
+                value=def_desc,
+                placeholder="Add details, instructions, or notes...",
+            )
 
         submit_col, cancel_col = st.columns([1, 1])
         with submit_col:
             submit_label = "Update Event" if is_edit else "Add Event"
-            submitted = st.form_submit_button(submit_label, type="primary", use_container_width=True)
+            submitted = st.form_submit_button(
+                submit_label, type="primary", use_container_width=True
+            )
         with cancel_col:
             if st.form_submit_button("Cancel", use_container_width=True):
                 st.session_state.show_create_form = False
@@ -376,27 +451,30 @@ if st.session_state.show_create_form or st.session_state.editing_uid:
             if not summary.strip():
                 st.error("Title cannot be empty!")
             else:
-                # Build RRULE based on recurrence selection
                 rrule_map = {
                     "Annual Reminder": "FREQ=YEARLY",
                     "Monthly Reminder": "FREQ=MONTHLY",
                     "Weekly Routine": "FREQ=WEEKLY",
                     "Daily Routine": "FREQ=DAILY",
-                    "One-time Event": ""
+                    "One-time Event": "",
                 }
                 rrule = rrule_map.get(rec_type, "")
-                
+
                 new_event = {
-                    "UID": target_event["UID"] if is_edit else f"evt_{int(datetime.datetime.now().timestamp())}",
-                    "SUMMARY": summary,
+                    "UID": (
+                        target_event["UID"]
+                        if is_edit
+                        else f"evt_{int(datetime.datetime.now().timestamp())}"
+                    ),
+                    "SUMMARY": summary.strip(),
                     "DESCRIPTION": description,
                     "DTSTART_DATE": date_val,
                     "DTSTART_TIME": time_val if has_time else None,
                     "RRULE": rrule,
                     "RECURRENCE": rec_type,
-                    "LOCATION": location
+                    "LOCATION": location,
                 }
-                
+
                 if is_edit:
                     for idx, ev in enumerate(st.session_state.events):
                         if ev["UID"] == target_event["UID"]:
@@ -405,57 +483,77 @@ if st.session_state.show_create_form or st.session_state.editing_uid:
                 else:
                     st.session_state.events.append(new_event)
                     st.success("Event added successfully!")
-                
+
                 st.session_state.show_create_form = False
                 st.session_state.editing_uid = None
                 st.rerun()
 
     st.markdown("---")
 
-# --- Event Entries List ---
+
+# --- Filtered & Sorted Event List ---
 
 filtered_events = []
 for ev in st.session_state.events:
     match_search = (
-        search_query in ev["SUMMARY"].lower() or 
-        search_query in ev.get("DESCRIPTION", "").lower() or 
-        search_query in ev.get("LOCATION", "").lower()
+        search_query in ev["SUMMARY"].lower()
+        or search_query in ev.get("DESCRIPTION", "").lower()
+        or search_query in ev.get("LOCATION", "").lower()
     )
-    
+
     rec = ev.get("RECURRENCE", "One-time Event")
     match_filter = True
     if filter_type == "Annual Reminders":
-        match_filter = (rec == "Annual Reminder")
+        match_filter = rec == "Annual Reminder"
     elif filter_type == "Other Recurring (Monthly/Weekly/Daily)":
-        match_filter = rec in ["Monthly Reminder", "Weekly Routine", "Daily Routine", "Recurring Event"]
+        match_filter = rec in [
+            "Monthly Reminder",
+            "Weekly Routine",
+            "Daily Routine",
+            "Recurring Event",
+        ]
     elif filter_type == "One-time Events":
-        match_filter = (rec == "One-time Event")
-        
+        match_filter = rec == "One-time Event"
+
     if match_search and match_filter:
         filtered_events.append(ev)
 
-# Sort chronologically by month/day for annuals, or exact date
-filtered_events.sort(key=lambda e: (e["DTSTART_DATE"], e.get("DTSTART_TIME") or datetime.time(0, 0)))
+filtered_events.sort(
+    key=lambda e: (e["DTSTART_DATE"], e.get("DTSTART_TIME") or datetime.time(0, 0))
+)
 
 if not filtered_events:
     st.info("No matching events found. Create one above or upload an .ics file.")
 else:
     st.markdown(f"**Showing {len(filtered_events)} items:**")
-    
+
     for ev in filtered_events:
         uid = ev["UID"]
         date_str = ev["DTSTART_DATE"].strftime("%B %d, %Y")
-        time_str = f" at {ev['DTSTART_TIME'].strftime('%I:%M %p')}" if ev.get("DTSTART_TIME") else ""
+        time_str = (
+            f" at {ev['DTSTART_TIME'].strftime('%I:%M %p')}"
+            if ev.get("DTSTART_TIME")
+            else ""
+        )
         weekday_str = ev["DTSTART_DATE"].strftime("%A")
-        
+
         rec_label = ev.get("RECURRENCE", "One-time Event")
         if rec_label == "Annual Reminder":
-            badge_html = f'<span class="badge-annual">🔁 Annual Reminder</span>'
+            badge_html = '<span class="badge-annual">🔁 Annual Reminder</span>'
         elif rec_label == "One-time Event":
-            badge_html = f'<span class="badge-once">📅 One-time Event</span>'
+            badge_html = '<span class="badge-once">📅 One-time Event</span>'
         else:
             badge_html = f'<span class="badge-recurring">🔁 {rec_label}</span>'
-            
+
+        location_html = (
+            f' | 📍 <em>{ev["LOCATION"]}</em>' if ev.get("LOCATION") else ""
+        )
+        desc_html = (
+            f'<div style="font-size: 13px; color: #718096; border-left: 2px solid #CBD5E0; padding-left: 8px; margin-top: 6px;">{ev["DESCRIPTION"]}</div>'
+            if ev.get("DESCRIPTION")
+            else ""
+        )
+
         with st.container():
             st.markdown(
                 f"""
@@ -465,25 +563,28 @@ else:
                         {badge_html}
                     </div>
                     <div style="font-size: 13px; color: #4A5568; margin-bottom: 4px;">
-                        📅 <strong>{weekday_str}, {date_str}{time_str}</strong>
-                        {f' | 📍 <em>{ev["LOCATION"]}</em>' if ev.get("LOCATION") else ''}
+                        📅 <strong>{weekday_str}, {date_str}{time_str}</strong>{location_html}
                     </div>
-                    {f'<div style="font-size: 13px; color: #718096; border-left: 2px solid #CBD5E0; padding-left: 8px; margin-top: 6px;">{ev["DESCRIPTION"]}</div>' if ev.get("DESCRIPTION") else ''}
+                    {desc_html}
                 </div>
                 """,
                 unsafe_allow_html=True,
             )
-            
-            # Action buttons directly underneath each card
+
             btn_col1, btn_col2, btn_col_space = st.columns([1, 1, 8])
             with btn_col1:
-                if st.button("✏️ Edit", key=f"edit_{uid}", size="small"):
+                if st.button("✏️ Edit", key=f"edit_{uid}"):
                     st.session_state.editing_uid = uid
                     st.session_state.show_create_form = True
                     st.rerun()
             with btn_col2:
-                if st.button("🗑️ Delete", key=f"del_{uid}", size="small", type="secondary"):
-                    st.session_state.events = [e for e in st.session_state.events if e["UID"] != uid]
-                    st.success("Deleted successfully!")
+                if st.button("🗑️ Delete", key=f"del_{uid}", type="secondary"):
+                    st.session_state.events = [
+                        e for e in st.session_state.events if e["UID"] != uid
+                    ]
+                    if st.session_state.editing_uid == uid:
+                        st.session_state.editing_uid = None
+                        st.session_state.show_create_form = False
                     st.rerun()
             st.markdown("<div style='margin-bottom: 15px;'></div>", unsafe_allow_html=True)
+            
